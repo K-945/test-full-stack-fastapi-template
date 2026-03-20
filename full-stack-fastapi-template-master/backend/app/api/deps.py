@@ -1,14 +1,12 @@
 from collections.abc import Generator
 from typing import Annotated
 
-import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
-from jwt.exceptions import InvalidTokenError
 from pydantic import ValidationError
 from sqlmodel import Session
 
-from app.core import security
+from app.core.auth import TokenHandler, auth_service
 from app.core.config import settings
 from app.core.db import engine
 from app.models import TokenPayload, User
@@ -28,12 +26,17 @@ TokenDep = Annotated[str, Depends(reusable_oauth2)]
 
 
 def get_current_user(session: SessionDep, token: TokenDep) -> User:
+    """
+    获取当前认证用户
+
+    使用集中式认证模块验证 token 并获取用户
+    """
     try:
-        payload = jwt.decode(
-            token, settings.SECRET_KEY, algorithms=[security.ALGORITHM]
-        )
+        payload = TokenHandler.verify_token(token)
+        if not payload:
+            raise ValueError("Invalid token")
         token_data = TokenPayload(**payload)
-    except (InvalidTokenError, ValidationError):
+    except (ValidationError, ValueError):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Could not validate credentials",
