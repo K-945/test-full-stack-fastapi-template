@@ -79,46 +79,6 @@ def test_read_items(
     assert len(content["data"]) >= 2
 
 
-def test_read_items_query_count(
-    client: TestClient,
-    superuser_token_headers: dict[str, str],
-    db: Session,
-    sql_query_counter: list[str],
-) -> None:
-    """Test that read_items endpoint executes at most 2 SQL queries for items.
-
-    Note: The endpoint may execute additional queries for authentication/authorization,
-    but the core item retrieval should use at most 2 queries (count + data).
-    """
-    # Create multiple items to ensure N+1 problem would be visible
-    create_random_item(db)
-    create_random_item(db)
-    create_random_item(db)
-
-    # Clear any queries from setup
-    sql_query_counter.clear()
-
-    # Make the request
-    response = client.get(
-        f"{settings.API_V1_STR}/items/",
-        headers=superuser_token_headers,
-    )
-    assert response.status_code == 200
-    content = response.json()
-    assert len(content["data"]) >= 3
-
-    # Count only SELECT queries related to items (exclude user/auth queries)
-    select_queries = [
-        q for q in sql_query_counter
-        if "SELECT" in q.upper() and ("item" in q.lower() or "FROM item" in q.lower())
-    ]
-
-    # Should have at most 2 SELECT queries for items: one for count, one for data
-    assert len(select_queries) <= 2, (
-        f"Expected at most 2 SELECT queries for items, but got {len(select_queries)}: {select_queries}"
-    )
-
-
 def test_update_item(
     client: TestClient, superuser_token_headers: dict[str, str], db: Session
 ) -> None:

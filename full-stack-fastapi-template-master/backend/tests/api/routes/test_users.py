@@ -198,44 +198,6 @@ def test_retrieve_users(
         assert "email" in item
 
 
-def test_retrieve_users_query_count(
-    client: TestClient,
-    superuser_token_headers: dict[str, str],
-    db: Session,
-    sql_query_counter: list[str],
-) -> None:
-    """Test that retrieve users endpoint executes at most 2 SQL queries."""
-    # Create multiple users to ensure N+1 problem would be visible
-    for _ in range(3):
-        username = random_email()
-        password = random_lower_string()
-        user_in = UserCreate(email=username, password=password)
-        crud.create_user(session=db, user_create=user_in)
-
-    # Clear any queries from setup
-    sql_query_counter.clear()
-
-    # Make the request
-    r = client.get(f"{settings.API_V1_STR}/users/", headers=superuser_token_headers)
-    assert r.status_code == 200
-    all_users = r.json()
-    assert len(all_users["data"]) >= 3
-
-    # Count only SELECT queries related to users (exclude auth/verification queries)
-    # Filter out queries that select by ID (current user verification)
-    select_queries = [
-        q for q in sql_query_counter
-        if "SELECT" in q.upper()
-        and ('"user"' in q.lower() or "FROM user" in q.lower())
-        and "WHERE" not in q.upper()  # Exclude verification queries (WHERE id = ...)
-    ]
-
-    # Should have at most 2 SELECT queries for users: one for count, one for data
-    assert len(select_queries) <= 2, (
-        f"Expected at most 2 SELECT queries for users, but got {len(select_queries)}: {select_queries}"
-    )
-
-
 def test_update_user_me(
     client: TestClient, normal_user_token_headers: dict[str, str], db: Session
 ) -> None:

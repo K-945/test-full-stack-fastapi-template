@@ -5,6 +5,8 @@ from starlette.middleware.cors import CORSMiddleware
 
 from app.api.main import api_router
 from app.core.config import settings
+from app.core.exception_handlers import create_exception_handlers
+from app.core.middleware import UnifiedResponseMiddleware
 
 
 def custom_generate_unique_id(route: APIRoute) -> str:
@@ -29,5 +31,11 @@ if settings.all_cors_origins:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+# Add unified response middleware
+app.add_middleware(UnifiedResponseMiddleware)
+
+# Register exception handlers
+create_exception_handlers(app)
 
 app.include_router(api_router, prefix=settings.API_V1_STR)
