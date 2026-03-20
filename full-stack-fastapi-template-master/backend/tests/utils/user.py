@@ -14,7 +14,9 @@ def user_authentication_headers(
 
     r = client.post(f"{settings.API_V1_STR}/login/access-token", data=data)
     response = r.json()
-    auth_token = response["access_token"]
+    # 统一响应格式: {"code": 200, "message": "success", "data": {...}}
+    data = response.get("data", response)
+    auth_token = data["access_token"]
     headers = {"Authorization": f"Bearer {auth_token}"}
     return headers
 

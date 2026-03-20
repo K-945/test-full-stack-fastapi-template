@@ -20,7 +20,9 @@ def get_superuser_token_headers(client: TestClient) -> dict[str, str]:
         "password": settings.FIRST_SUPERUSER_PASSWORD,
     }
     r = client.post(f"{settings.API_V1_STR}/login/access-token", data=login_data)
-    tokens = r.json()
-    a_token = tokens["access_token"]
+    response = r.json()
+    # 统一响应格式: {"code": 200, "message": "success", "data": {...}}
+    data = response.get("data", response)
+    a_token = data["access_token"]
     headers = {"Authorization": f"Bearer {a_token}"}
     return headers
