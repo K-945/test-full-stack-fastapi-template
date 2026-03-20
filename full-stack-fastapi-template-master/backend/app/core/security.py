@@ -1,31 +1,36 @@
-"""
-Security module - Backward compatibility wrapper for auth module.
+from datetime import datetime, timedelta, timezone
+from typing import Any
 
-This module re-exports authentication functionality from the centralized auth module.
-New code should import from app.core.auth directly.
-"""
+import jwt
+from pwdlib import PasswordHash
+from pwdlib.hashers.argon2 import Argon2Hasher
+from pwdlib.hashers.bcrypt import BcryptHasher
 
-# Re-export all authentication functionality from the centralized auth module
-# This maintains backward compatibility with existing imports
+from app.core.config import settings
 
-from app.core.auth import (
-    ALGORITHM,
-    DUMMY_HASH,
-    PasswordService,
-    TokenService,
-    create_access_token,
-    get_password_hash,
-    password_hash,
-    verify_password,
+password_hash = PasswordHash(
+    (
+        Argon2Hasher(),
+        BcryptHasher(),
+    )
 )
 
-__all__ = [
-    "ALGORITHM",
-    "DUMMY_HASH",
-    "PasswordService",
-    "TokenService",
-    "create_access_token",
-    "get_password_hash",
-    "password_hash",
-    "verify_password",
-]
+
+ALGORITHM = "HS256"
+
+
+def create_access_token(subject: str | Any, expires_delta: timedelta) -> str:
+    expire = datetime.now(timezone.utc) + expires_delta
+    to_encode = {"exp": expire, "sub": str(subject)}
+    encoded_jwt = jwt.encode(to_encode, settings.SECRET_KEY, algorithm=ALGORITHM)
+    return encoded_jwt
+
+
+def verify_password(
+    plain_password: str, hashed_password: str
+) -> tuple[bool, str | None]:
+    return password_hash.verify_and_update(plain_password, hashed_password)
+
+
+def get_password_hash(password: str) -> str:
+    return password_hash.hash(password)
