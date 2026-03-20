@@ -1,5 +1,7 @@
+from __future__ import annotations
+
 from collections.abc import Generator
-from typing import Annotated
+from typing import Annotated, Optional
 
 import jwt
 from fastapi import Depends, HTTPException, status

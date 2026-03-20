@@ -1,18 +1,14 @@
-import json
-from typing import Any, Awaitable, Callable
+from __future__ import annotations
 
 import sentry_sdk
-from fastapi import FastAPI, HTTPException, Request, Response, status
-from fastapi.encoders import jsonable_encoder
+from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 from starlette.middleware.cors import CORSMiddleware
-from starlette.responses import Response as StarletteResponse
 
 from app.api.main import api_router
 from app.core.config import settings
-from app.core.response import create_response
 
 
 def custom_generate_unique_id(route: APIRoute) -> str:
@@ -28,6 +24,7 @@ app = FastAPI(
     generate_unique_id_function=custom_generate_unique_id,
 )
 
+# Set all CORS enabled origins
 if settings.all_cors_origins:
     app.add_middleware(
         CORSMiddleware,
@@ -38,98 +35,100 @@ if settings.all_cors_origins:
     )
 
 
-@app.middleware("http")
-async def unified_response_middleware(
-    request: Request, call_next: Callable[[Request], Awaitable[Response]]
-) -> Response:
-    response = await call_next(request)
-
-    if request.url.path.startswith(f"{settings.API_V1_STR}/docs"):
-        return response
-    if request.url.path.startswith(f"{settings.API_V1_STR}/openapi.json"):
-        return response
-    if request.url.path == "/health":
-        return response
-
-    if isinstance(response, StarletteResponse):
-        response_body = b""
-        async for chunk in response.body_iterator:
-            response_body += chunk
-
-        try:
-            original_data = json.loads(response_body.decode())
-
-            if isinstance(original_data, dict) and all(
-                key in original_data for key in ["code", "message", "data"]
-            ):
-                return JSONResponse(
-                    content=original_data,
-                    status_code=response.status_code,
-                    headers=dict(response.headers),
-                )
-
-            if response.status_code >= 400:
-                if "detail" in original_data:
-                    message = original_data["detail"]
-                    data = None
-                else:
-                    message = "Error"
-                    data = original_data
-                unified_data = create_response(
-                    code=response.status_code, message=message, data=data
-                )
-            else:
-                unified_data = create_response(
-                    code=response.status_code, message="Success", data=original_data
-                )
-
-            return JSONResponse(
-                content=jsonable_encoder(unified_data),
-                status_code=response.status_code,
-                headers=dict(response.headers),
-            )
-        except json.JSONDecodeError:
-            return Response(
-                content=response_body,
-                status_code=response.status_code,
-                headers=dict(response.headers),
-                media_type=response.media_type,
-            )
-
-    return response
-
-
-@app.exception_handler(HTTPException)
-async def http_exception_handler(request: Request, exc: HTTPException) -> Response:
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    errors = exc.errors()
+    message = "Validation error"
+    if errors:
+        first_error = errors[0]
+        field = ".".join(str(x) for x in first_error.get("loc", []))
+        message = f"{field}: {first_error.get('msg', 'Validation error')}"
     return JSONResponse(
-        status_code=exc.status_code,
-        content=create_response(
-            code=exc.status_code,
-            message=str(exc.detail),
-            data=None,
-        ),
+        status_code=422,
+        content={
+            "code": 422,
+            "message": message,
+            "data": None
+        }
     )
 
 
-@app.exception_handler(RequestValidationError)
-async def validation_exception_handler(
-    request: Request, exc: RequestValidationError
-) -> Response:
-    errors = exc.errors()
-    error_messages = []
-    for error in errors:
-        loc = " -> ".join(str(x) for x in error.get("loc", []))
-        msg = error.get("msg", "Validation error")
-        error_messages.append(f"{loc}: {msg}")
-    detail = "; ".join(error_messages)
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    if hasattr(exc, "status_code"):
+        status_code = exc.status_code
+        detail = getattr(exc, "detail", str(exc))
+    else:
+        status_code = 500
+        detail = "Internal server error"
+    return JSONResponse(
+        status_code=status_code,
+        content={
+            "code": status_code,
+            "message": detail,
+            "data": None
+        }
+    )
+
+
+@app.middleware("http")
+async def standardize_response(request: Request, call_next):
+    response = await call_next(request)
+
+    # Skip non-JSON responses (like HTML responses)
+    content_type = response.headers.get("content-type", "")
+    if "application/json" not in content_type:
+        return response
+
+    # Read the original response body
+    from starlette.responses import StreamingResponse
+    if isinstance(response, StreamingResponse):
+        return response
+
+    # Get response body
+    response_body = b""
+    async for chunk in response.body_iterator:
+        response_body += chunk
+
+    # Parse and wrap the response
+    import json
+    try:
+        original_data = json.loads(response_body)
+    except:
+        original_data = None
+
+    # If already in standard format, skip
+    if isinstance(original_data, dict) and "code" in original_data and "message" in original_data and "data" in original_data:
+        return JSONResponse(
+            content=original_data,
+            status_code=response.status_code,
+            headers=dict(response.headers)
+        )
+
+    # Create standardized response
+    status_code = response.status_code
+    if 200 <= status_code < 300:
+        standardized_body = {
+            "code": 200,
+            "message": "success",
+            "data": original_data
+        }
+    else:
+        # For error responses not caught by exception handlers
+        if isinstance(original_data, dict) and "detail" in original_data:
+            message = original_data["detail"]
+        else:
+            message = str(original_data) if original_data else "Error"
+        standardized_body = {
+            "code": status_code,
+            "message": message,
+            "data": None
+        }
 
     return JSONResponse(
-        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-        content=create_response(
-            code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            message=detail,
-            data={"errors": errors},
-        ),
+        content=standardized_body,
+        status_code=200 if 200 <= status_code < 300 else status_code,
+        headers=dict(response.headers)
     )
 
 
