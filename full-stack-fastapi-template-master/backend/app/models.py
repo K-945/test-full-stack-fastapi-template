@@ -1,12 +1,10 @@
 import uuid
 from datetime import datetime, timezone
-from typing import Generic, TypeVar, Union, List
+from typing import List, Optional
 
 from pydantic import EmailStr
 from sqlalchemy import DateTime
 from sqlmodel import Field, Relationship, SQLModel
-
-T = TypeVar("T")
 
 
 def get_datetime_utc() -> datetime:
@@ -18,7 +16,7 @@ class UserBase(SQLModel):
     email: EmailStr = Field(unique=True, index=True, max_length=255)
     is_active: bool = True
     is_superuser: bool = False
-    full_name: Union[str, None] = Field(default=None, max_length=255)
+    full_name: Optional[str] = Field(default=None, max_length=255)
 
 
 # Properties to receive via API on creation
@@ -29,18 +27,18 @@ class UserCreate(UserBase):
 class UserRegister(SQLModel):
     email: EmailStr = Field(max_length=255)
     password: str = Field(min_length=8, max_length=128)
-    full_name: Union[str, None] = Field(default=None, max_length=255)
+    full_name: Optional[str] = Field(default=None, max_length=255)
 
 
 # Properties to receive via API on update, all are optional
 class UserUpdate(UserBase):
-    email: Union[EmailStr, None] = Field(default=None, max_length=255)  # type: ignore
-    password: Union[str, None] = Field(default=None, min_length=8, max_length=128)
+    email: Optional[EmailStr] = Field(default=None, max_length=255)  # type: ignore
+    password: Optional[str] = Field(default=None, min_length=8, max_length=128)
 
 
 class UserUpdateMe(SQLModel):
-    full_name: Union[str, None] = Field(default=None, max_length=255)
-    email: Union[EmailStr, None] = Field(default=None, max_length=255)
+    full_name: Optional[str] = Field(default=None, max_length=255)
+    email: Optional[EmailStr] = Field(default=None, max_length=255)
 
 
 class UpdatePassword(SQLModel):
@@ -52,7 +50,7 @@ class UpdatePassword(SQLModel):
 class User(UserBase, table=True):
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     hashed_password: str
-    created_at: Union[datetime, None] = Field(
+    created_at: Optional[datetime] = Field(
         default_factory=get_datetime_utc,
         sa_type=DateTime(timezone=True),  # type: ignore
     )
@@ -62,7 +60,7 @@ class User(UserBase, table=True):
 # Properties to return via API, id is always required
 class UserPublic(UserBase):
     id: uuid.UUID
-    created_at: Union[datetime, None] = None
+    created_at: Optional[datetime] = None
 
 
 class UsersPublic(SQLModel):
@@ -73,7 +71,7 @@ class UsersPublic(SQLModel):
 # Shared properties
 class ItemBase(SQLModel):
     title: str = Field(min_length=1, max_length=255)
-    description: Union[str, None] = Field(default=None, max_length=255)
+    description: Optional[str] = Field(default=None, max_length=255)
 
 
 # Properties to receive on item creation
@@ -83,27 +81,27 @@ class ItemCreate(ItemBase):
 
 # Properties to receive on item update
 class ItemUpdate(ItemBase):
-    title: Union[str, None] = Field(default=None, min_length=1, max_length=255)  # type: ignore
+    title: Optional[str] = Field(default=None, min_length=1, max_length=255)  # type: ignore
 
 
 # Database model, database table inferred from class name
 class Item(ItemBase, table=True):
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
-    created_at: Union[datetime, None] = Field(
+    created_at: Optional[datetime] = Field(
         default_factory=get_datetime_utc,
         sa_type=DateTime(timezone=True),  # type: ignore
     )
     owner_id: uuid.UUID = Field(
         foreign_key="user.id", nullable=False, ondelete="CASCADE"
     )
-    owner: Union[User, None] = Relationship(back_populates="items")
+    owner: Optional["User"] = Relationship(back_populates="items")
 
 
 # Properties to return via API, id is always required
 class ItemPublic(ItemBase):
     id: uuid.UUID
     owner_id: uuid.UUID
-    created_at: Union[datetime, None] = None
+    created_at: Optional[datetime] = None
 
 
 class ItemsPublic(SQLModel):
@@ -124,16 +122,9 @@ class Token(SQLModel):
 
 # Contents of JWT token
 class TokenPayload(SQLModel):
-    sub: Union[str, None] = None
+    sub: Optional[str] = None
 
 
 class NewPassword(SQLModel):
     token: str
     new_password: str = Field(min_length=8, max_length=128)
-
-
-# Unified response model
-class ResponseModel(SQLModel, Generic[T]):
-    code: int = 200
-    message: str = "success"
-    data: Union[T, None] = None

@@ -19,7 +19,7 @@ def test_get_access_token(client: TestClient) -> None:
         "password": settings.FIRST_SUPERUSER_PASSWORD,
     }
     r = client.post(f"{settings.API_V1_STR}/login/access-token", data=login_data)
-    tokens = r.json()
+    tokens = r.json()["data"]
     assert r.status_code == 200
     assert "access_token" in tokens
     assert tokens["access_token"]
@@ -41,7 +41,7 @@ def test_use_access_token(
         f"{settings.API_V1_STR}/login/test-token",
         headers=superuser_token_headers,
     )
-    result = r.json()
+    result = r.json()["data"]
     assert r.status_code == 200
     assert "email" in result
 
@@ -59,7 +59,7 @@ def test_recovery_password(
             headers=normal_user_token_headers,
         )
         assert r.status_code == 200
-        assert r.json() == {
+        assert r.json()["data"] == {
             "message": "If that email is registered, we sent a password recovery link"
         }
 
@@ -74,7 +74,7 @@ def test_recovery_password_user_not_exits(
     )
     # Should return 200 with generic message to prevent email enumeration attacks
     assert r.status_code == 200
-    assert r.json() == {
+    assert r.json()["data"] == {
         "message": "If that email is registered, we sent a password recovery link"
     }
 
@@ -103,7 +103,7 @@ def test_reset_password(client: TestClient, db: Session) -> None:
     )
 
     assert r.status_code == 200
-    assert r.json() == {"message": "Password updated successfully"}
+    assert r.json()["data"] == {"message": "Password updated successfully"}
 
     db.refresh(user)
     verified, _ = verify_password(new_password, user.hashed_password)
@@ -121,9 +121,9 @@ def test_reset_password_invalid_token(
     )
     response = r.json()
 
-    assert "detail" in response
+    assert "message" in response
     assert r.status_code == 400
-    assert response["detail"] == "Invalid token"
+    assert response["message"] == "Invalid token"
 
 
 def test_login_with_bcrypt_password_upgrades_to_argon2(
@@ -148,7 +148,7 @@ def test_login_with_bcrypt_password_upgrades_to_argon2(
     login_data = {"username": email, "password": password}
     r = client.post(f"{settings.API_V1_STR}/login/access-token", data=login_data)
     assert r.status_code == 200
-    tokens = r.json()
+    tokens = r.json()["data"]
     assert "access_token" in tokens
 
     db.refresh(user)
@@ -182,7 +182,7 @@ def test_login_with_argon2_password_keeps_hash(client: TestClient, db: Session) 
     login_data = {"username": email, "password": password}
     r = client.post(f"{settings.API_V1_STR}/login/access-token", data=login_data)
     assert r.status_code == 200
-    tokens = r.json()
+    tokens = r.json()["data"]
     assert "access_token" in tokens
 
     db.refresh(user)
