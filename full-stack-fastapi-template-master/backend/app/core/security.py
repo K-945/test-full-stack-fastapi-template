@@ -1,5 +1,5 @@
 from datetime import datetime, timedelta, timezone
-from typing import Any
+from typing import Any, Union, Tuple
 
 import jwt
 from pwdlib import PasswordHash
@@ -19,7 +19,7 @@ password_hash = PasswordHash(
 ALGORITHM = "HS256"
 
 
-def create_access_token(subject: str | Any, expires_delta: timedelta) -> str:
+def create_access_token(subject: Union[str, Any], expires_delta: timedelta) -> str:
     expire = datetime.now(timezone.utc) + expires_delta
     to_encode = {"exp": expire, "sub": str(subject)}
     encoded_jwt = jwt.encode(to_encode, settings.SECRET_KEY, algorithm=ALGORITHM)
@@ -28,7 +28,7 @@ def create_access_token(subject: str | Any, expires_delta: timedelta) -> str:
 
 def verify_password(
     plain_password: str, hashed_password: str
-) -> tuple[bool, str | None]:
+) -> Tuple[bool, Union[str, None]]:
     return password_hash.verify_and_update(plain_password, hashed_password)
 
 
