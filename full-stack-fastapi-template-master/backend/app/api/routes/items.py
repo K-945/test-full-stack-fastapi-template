@@ -2,8 +2,8 @@ import uuid
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
+from sqlalchemy.orm import selectinload
 from sqlmodel import col, func, select
-from sqlalchemy.orm import joinedload
 
 from app.api.deps import CurrentUser, SessionDep
 from app.models import Item, ItemCreate, ItemPublic, ItemsPublic, ItemUpdate, Message
@@ -24,12 +24,12 @@ def read_items(
         count = session.exec(count_statement).one()
         statement = (
             select(Item)
-            .options(joinedload(Item.owner))
+            .options(selectinload(Item.owner))
             .order_by(col(Item.created_at).desc())
             .offset(skip)
             .limit(limit)
         )
-        items = session.exec(statement).unique().all()
+        items = session.exec(statement).all()
     else:
         count_statement = (
             select(func.count())
@@ -39,13 +39,13 @@ def read_items(
         count = session.exec(count_statement).one()
         statement = (
             select(Item)
-            .options(joinedload(Item.owner))
+            .options(selectinload(Item.owner))
             .where(Item.owner_id == current_user.id)
             .order_by(col(Item.created_at).desc())
             .offset(skip)
             .limit(limit)
         )
-        items = session.exec(statement).unique().all()
+        items = session.exec(statement).all()
 
     return ItemsPublic(data=items, count=count)
 
@@ -55,8 +55,7 @@ def read_item(session: SessionDep, current_user: CurrentUser, id: uuid.UUID) -> 
     """
     Get item by ID.
     """
-    statement = select(Item).options(joinedload(Item.owner)).where(Item.id == id)
-    item = session.exec(statement).unique().first()
+    item = session.get(Item, id)
     if not item:
         raise HTTPException(status_code=404, detail="Item not found")
     if not current_user.is_superuser and (item.owner_id != current_user.id):

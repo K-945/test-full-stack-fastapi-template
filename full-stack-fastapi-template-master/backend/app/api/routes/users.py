@@ -2,8 +2,8 @@ import uuid
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import selectinload
 from sqlmodel import col, delete, func, select
-from sqlalchemy.orm import joinedload
 
 from app import crud
 from app.api.deps import (
@@ -45,12 +45,12 @@ def read_users(session: SessionDep, skip: int = 0, limit: int = 100) -> Any:
 
     statement = (
         select(User)
-        .options(joinedload(User.items))
+        .options(selectinload(User.items))
         .order_by(col(User.created_at).desc())
         .offset(skip)
         .limit(limit)
     )
-    users = session.exec(statement).unique().all()
+    users = session.exec(statement).all()
 
     return UsersPublic(data=users, count=count)
 
@@ -170,8 +170,7 @@ def read_user_by_id(
     """
     Get a specific user by id.
     """
-    statement = select(User).options(joinedload(User.items)).where(User.id == user_id)
-    user = session.exec(statement).unique().first()
+    user = session.get(User, user_id)
     if user == current_user:
         return user
     if not current_user.is_superuser:
