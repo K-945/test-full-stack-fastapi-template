@@ -2,7 +2,6 @@ import uuid
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
-from sqlalchemy.orm import selectinload
 from sqlmodel import col, func, select
 
 from app.api.deps import CurrentUser, SessionDep
@@ -23,11 +22,7 @@ def read_items(
         count_statement = select(func.count()).select_from(Item)
         count = session.exec(count_statement).one()
         statement = (
-            select(Item)
-            .options(selectinload(Item.owner))
-            .order_by(col(Item.created_at).desc())
-            .offset(skip)
-            .limit(limit)
+            select(Item).order_by(col(Item.created_at).desc()).offset(skip).limit(limit)
         )
         items = session.exec(statement).all()
     else:
@@ -39,7 +34,6 @@ def read_items(
         count = session.exec(count_statement).one()
         statement = (
             select(Item)
-            .options(selectinload(Item.owner))
             .where(Item.owner_id == current_user.id)
             .order_by(col(Item.created_at).desc())
             .offset(skip)
