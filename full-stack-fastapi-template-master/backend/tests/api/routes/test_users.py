@@ -16,7 +16,7 @@ def test_get_users_superuser_me(
     client: TestClient, superuser_token_headers: dict[str, str]
 ) -> None:
     r = client.get(f"{settings.API_V1_STR}/users/me", headers=superuser_token_headers)
-    current_user = r.json()
+    current_user = r.json()["data"]
     assert current_user
     assert current_user["is_active"] is True
     assert current_user["is_superuser"]
@@ -27,7 +27,7 @@ def test_get_users_normal_user_me(
     client: TestClient, normal_user_token_headers: dict[str, str]
 ) -> None:
     r = client.get(f"{settings.API_V1_STR}/users/me", headers=normal_user_token_headers)
-    current_user = r.json()
+    current_user = r.json()["data"]
     assert current_user
     assert current_user["is_active"] is True
     assert current_user["is_superuser"] is False
@@ -51,7 +51,7 @@ def test_create_user_new_email(
             json=data,
         )
         assert 200 <= r.status_code < 300
-        created_user = r.json()
+        created_user = r.json()["data"]
         user = crud.get_user_by_email(session=db, email=username)
         assert user
         assert user.email == created_user["email"]
@@ -70,7 +70,7 @@ def test_get_existing_user_as_superuser(
         headers=superuser_token_headers,
     )
     assert 200 <= r.status_code < 300
-    api_user = r.json()
+    api_user = r.json()["data"]
     existing_user = crud.get_user_by_email(session=db, email=username)
     assert existing_user
     assert existing_user.email == api_user["email"]
@@ -84,7 +84,7 @@ def test_get_non_existing_user_as_superuser(
         headers=superuser_token_headers,
     )
     assert r.status_code == 404
-    assert r.json() == {"detail": "User not found"}
+    assert r.json()["message"] == "User not found"
 
 
 def test_get_existing_user_current_user(client: TestClient, db: Session) -> None:
@@ -99,7 +99,7 @@ def test_get_existing_user_current_user(client: TestClient, db: Session) -> None
         "password": password,
     }
     r = client.post(f"{settings.API_V1_STR}/login/access-token", data=login_data)
-    tokens = r.json()
+    tokens = r.json()["data"]
     a_token = tokens["access_token"]
     headers = {"Authorization": f"Bearer {a_token}"}
 
@@ -108,7 +108,7 @@ def test_get_existing_user_current_user(client: TestClient, db: Session) -> None
         headers=headers,
     )
     assert 200 <= r.status_code < 300
-    api_user = r.json()
+    api_user = r.json()["data"]
     existing_user = crud.get_user_by_email(session=db, email=username)
     assert existing_user
     assert existing_user.email == api_user["email"]
@@ -126,7 +126,7 @@ def test_get_existing_user_permissions_error(
         headers=normal_user_token_headers,
     )
     assert r.status_code == 403
-    assert r.json() == {"detail": "The user doesn't have enough privileges"}
+    assert r.json()["message"] == "The user doesn't have enough privileges"
 
 
 def test_get_non_existing_user_permissions_error(
@@ -140,7 +140,7 @@ def test_get_non_existing_user_permissions_error(
         headers=normal_user_token_headers,
     )
     assert r.status_code == 403
-    assert r.json() == {"detail": "The user doesn't have enough privileges"}
+    assert r.json()["message"] == "The user doesn't have enough privileges"
 
 
 def test_create_user_existing_username(
@@ -190,7 +190,7 @@ def test_retrieve_users(
     crud.create_user(session=db, user_create=user_in2)
 
     r = client.get(f"{settings.API_V1_STR}/users/", headers=superuser_token_headers)
-    all_users = r.json()
+    all_users = r.json()["data"]
 
     assert len(all_users["data"]) > 1
     assert "count" in all_users
@@ -210,7 +210,7 @@ def test_update_user_me(
         json=data,
     )
     assert r.status_code == 200
-    updated_user = r.json()
+    updated_user = r.json()["data"]
     assert updated_user["email"] == email
     assert updated_user["full_name"] == full_name
 
@@ -235,7 +235,7 @@ def test_update_password_me(
         json=data,
     )
     assert r.status_code == 200
-    updated_user = r.json()
+    updated_user = r.json()["data"]
     assert updated_user["message"] == "Password updated successfully"
 
     user_query = select(User).where(User.email == settings.FIRST_SUPERUSER)
@@ -276,7 +276,7 @@ def test_update_password_me_incorrect_password(
     )
     assert r.status_code == 400
     updated_user = r.json()
-    assert updated_user["detail"] == "Incorrect password"
+    assert updated_user["message"] == "Incorrect password"
 
 
 def test_update_user_me_email_exists(
@@ -294,7 +294,7 @@ def test_update_user_me_email_exists(
         json=data,
     )
     assert r.status_code == 409
-    assert r.json()["detail"] == "User with this email already exists"
+    assert r.json()["message"] == "User with this email already exists"
 
 
 def test_update_password_me_same_password_error(
@@ -312,7 +312,7 @@ def test_update_password_me_same_password_error(
     assert r.status_code == 400
     updated_user = r.json()
     assert (
-        updated_user["detail"] == "New password cannot be the same as the current one"
+        updated_user["message"] == "New password cannot be the same as the current one"
     )
 
 
@@ -326,7 +326,7 @@ def test_register_user(client: TestClient, db: Session) -> None:
         json=data,
     )
     assert r.status_code == 200
-    created_user = r.json()
+    created_user = r.json()["data"]
     assert created_user["email"] == username
     assert created_user["full_name"] == full_name
 
@@ -352,7 +352,7 @@ def test_register_user_already_exists_error(client: TestClient) -> None:
         json=data,
     )
     assert r.status_code == 400
-    assert r.json()["detail"] == "The user with this email already exists in the system"
+    assert r.json()["message"] == "The user with this email already exists in the system"
 
 
 def test_update_user(
@@ -370,7 +370,7 @@ def test_update_user(
         json=data,
     )
     assert r.status_code == 200
-    updated_user = r.json()
+    updated_user = r.json()["data"]
 
     assert updated_user["full_name"] == "Updated_full_name"
 
@@ -391,7 +391,7 @@ def test_update_user_not_exists(
         json=data,
     )
     assert r.status_code == 404
-    assert r.json()["detail"] == "The user with this id does not exist in the system"
+    assert r.json()["message"] == "The user with this id does not exist in the system"
 
 
 def test_update_user_email_exists(
@@ -414,7 +414,7 @@ def test_update_user_email_exists(
         json=data,
     )
     assert r.status_code == 409
-    assert r.json()["detail"] == "User with this email already exists"
+    assert r.json()["message"] == "User with this email already exists"
 
 
 def test_delete_user_me(client: TestClient, db: Session) -> None:
@@ -429,7 +429,7 @@ def test_delete_user_me(client: TestClient, db: Session) -> None:
         "password": password,
     }
     r = client.post(f"{settings.API_V1_STR}/login/access-token", data=login_data)
-    tokens = r.json()
+    tokens = r.json()["data"]
     a_token = tokens["access_token"]
     headers = {"Authorization": f"Bearer {a_token}"}
 
@@ -438,7 +438,7 @@ def test_delete_user_me(client: TestClient, db: Session) -> None:
         headers=headers,
     )
     assert r.status_code == 200
-    deleted_user = r.json()
+    deleted_user = r.json()["data"]
     assert deleted_user["message"] == "User deleted successfully"
     result = db.exec(select(User).where(User.id == user_id)).first()
     assert result is None
@@ -457,7 +457,7 @@ def test_delete_user_me_as_superuser(
     )
     assert r.status_code == 403
     response = r.json()
-    assert response["detail"] == "Super users are not allowed to delete themselves"
+    assert response["message"] == "Super users are not allowed to delete themselves"
 
 
 def test_delete_user_super_user(
@@ -473,7 +473,7 @@ def test_delete_user_super_user(
         headers=superuser_token_headers,
     )
     assert r.status_code == 200
-    deleted_user = r.json()
+    deleted_user = r.json()["data"]
     assert deleted_user["message"] == "User deleted successfully"
     result = db.exec(select(User).where(User.id == user_id)).first()
     assert result is None
@@ -487,7 +487,7 @@ def test_delete_user_not_found(
         headers=superuser_token_headers,
     )
     assert r.status_code == 404
-    assert r.json()["detail"] == "User not found"
+    assert r.json()["message"] == "User not found"
 
 
 def test_delete_user_current_super_user_error(
@@ -502,7 +502,7 @@ def test_delete_user_current_super_user_error(
         headers=superuser_token_headers,
     )
     assert r.status_code == 403
-    assert r.json()["detail"] == "Super users are not allowed to delete themselves"
+    assert r.json()["message"] == "Super users are not allowed to delete themselves"
 
 
 def test_delete_user_without_privileges(
@@ -518,4 +518,4 @@ def test_delete_user_without_privileges(
         headers=normal_user_token_headers,
     )
     assert r.status_code == 403
-    assert r.json()["detail"] == "The user doesn't have enough privileges"
+    assert r.json()["message"] == "The user doesn't have enough privileges"

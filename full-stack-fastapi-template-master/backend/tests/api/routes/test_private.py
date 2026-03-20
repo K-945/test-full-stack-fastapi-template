@@ -17,7 +17,7 @@ def test_create_user(client: TestClient, db: Session) -> None:
 
     assert r.status_code == 200
 
-    data = r.json()
+    data = r.json()["data"]
 
     user = db.exec(select(User).where(User.id == data["id"])).first()
 

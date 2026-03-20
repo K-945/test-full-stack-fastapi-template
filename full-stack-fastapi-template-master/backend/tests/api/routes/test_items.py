@@ -17,7 +17,7 @@ def test_create_item(
         json=data,
     )
     assert response.status_code == 200
-    content = response.json()
+    content = response.json()["data"]
     assert content["title"] == data["title"]
     assert content["description"] == data["description"]
     assert "id" in content
@@ -33,7 +33,7 @@ def test_read_item(
         headers=superuser_token_headers,
     )
     assert response.status_code == 200
-    content = response.json()
+    content = response.json()["data"]
     assert content["title"] == item.title
     assert content["description"] == item.description
     assert content["id"] == str(item.id)
@@ -49,7 +49,7 @@ def test_read_item_not_found(
     )
     assert response.status_code == 404
     content = response.json()
-    assert content["detail"] == "Item not found"
+    assert content["message"] == "Item not found"
 
 
 def test_read_item_not_enough_permissions(
@@ -62,7 +62,7 @@ def test_read_item_not_enough_permissions(
     )
     assert response.status_code == 403
     content = response.json()
-    assert content["detail"] == "Not enough permissions"
+    assert content["message"] == "Not enough permissions"
 
 
 def test_read_items(
@@ -75,7 +75,7 @@ def test_read_items(
         headers=superuser_token_headers,
     )
     assert response.status_code == 200
-    content = response.json()
+    content = response.json()["data"]
     assert len(content["data"]) >= 2
 
 
@@ -90,7 +90,7 @@ def test_update_item(
         json=data,
     )
     assert response.status_code == 200
-    content = response.json()
+    content = response.json()["data"]
     assert content["title"] == data["title"]
     assert content["description"] == data["description"]
     assert content["id"] == str(item.id)
@@ -108,7 +108,7 @@ def test_update_item_not_found(
     )
     assert response.status_code == 404
     content = response.json()
-    assert content["detail"] == "Item not found"
+    assert content["message"] == "Item not found"
 
 
 def test_update_item_not_enough_permissions(
@@ -123,7 +123,7 @@ def test_update_item_not_enough_permissions(
     )
     assert response.status_code == 403
     content = response.json()
-    assert content["detail"] == "Not enough permissions"
+    assert content["message"] == "Not enough permissions"
 
 
 def test_delete_item(
@@ -135,7 +135,7 @@ def test_delete_item(
         headers=superuser_token_headers,
     )
     assert response.status_code == 200
-    content = response.json()
+    content = response.json()["data"]
     assert content["message"] == "Item deleted successfully"
 
 
@@ -148,7 +148,7 @@ def test_delete_item_not_found(
     )
     assert response.status_code == 404
     content = response.json()
-    assert content["detail"] == "Item not found"
+    assert content["message"] == "Item not found"
 
 
 def test_delete_item_not_enough_permissions(
@@ -161,4 +161,4 @@ def test_delete_item_not_enough_permissions(
     )
     assert response.status_code == 403
     content = response.json()
-    assert content["detail"] == "Not enough permissions"
+    assert content["message"] == "Not enough permissions"
