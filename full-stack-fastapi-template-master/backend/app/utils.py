@@ -1,3 +1,10 @@
+"""
+Utility functions for the application.
+
+This module contains email-related utilities and re-exports token functions
+from the centralized auth module for backward compatibility.
+"""
+
 import logging
 from dataclasses import dataclass
 from pathlib import Path
@@ -6,6 +13,10 @@ from typing import Any
 import emails  # type: ignore
 from jinja2 import Template
 
+from app.core.auth import (
+    generate_password_reset_token as _generate_password_reset_token,
+    verify_password_reset_token as _verify_password_reset_token,
+)
 from app.core.config import settings
 
 logging.basicConfig(level=logging.INFO)
@@ -14,11 +25,14 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class EmailData:
+    """Email data container."""
+
     html_content: str
     subject: str
 
 
 def render_email_template(*, template_name: str, context: dict[str, Any]) -> str:
+    """Render an email template with the given context."""
     template_str = (
         Path(__file__).parent / "email-templates" / "build" / template_name
     ).read_text()
@@ -32,6 +46,7 @@ def send_email(
     subject: str = "",
     html_content: str = "",
 ) -> None:
+    """Send an email using the configured SMTP settings."""
     assert settings.emails_enabled, "no provided configuration for email variables"
     message = emails.Message(
         subject=subject,
@@ -52,6 +67,7 @@ def send_email(
 
 
 def generate_test_email(email_to: str) -> EmailData:
+    """Generate a test email."""
     project_name = settings.PROJECT_NAME
     subject = f"{project_name} - Test email"
     html_content = render_email_template(
@@ -62,6 +78,7 @@ def generate_test_email(email_to: str) -> EmailData:
 
 
 def generate_reset_password_email(email_to: str, email: str, token: str) -> EmailData:
+    """Generate a password reset email."""
     project_name = settings.PROJECT_NAME
     subject = f"{project_name} - Password recovery for user {email}"
     link = f"{settings.FRONTEND_HOST}/reset-password?token={token}"
@@ -81,6 +98,7 @@ def generate_reset_password_email(email_to: str, email: str, token: str) -> Emai
 def generate_new_account_email(
     email_to: str, username: str, password: str
 ) -> EmailData:
+    """Generate a new account email."""
     project_name = settings.PROJECT_NAME
     subject = f"{project_name} - New account for user {username}"
     html_content = render_email_template(
@@ -94,3 +112,27 @@ def generate_new_account_email(
         },
     )
     return EmailData(html_content=html_content, subject=subject)
+
+
+# ============================================================================
+# Backward Compatibility: Token Functions
+# ============================================================================
+# These functions delegate to the centralized auth module
+
+
+def generate_password_reset_token(email: str) -> str:
+    """
+    Generate a password reset token (backward compatible).
+
+    Delegates to the centralized auth module.
+    """
+    return _generate_password_reset_token(email)
+
+
+def verify_password_reset_token(token: str) -> str | None:
+    """
+    Verify a password reset token (backward compatible).
+
+    Delegates to the centralized auth module.
+    """
+    return _verify_password_reset_token(token)
