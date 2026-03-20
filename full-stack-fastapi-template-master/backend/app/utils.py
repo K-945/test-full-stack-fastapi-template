@@ -1,12 +1,11 @@
 import logging
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any
 
 import emails  # type: ignore
 from jinja2 import Template
 
-from app.core.auth import auth_service
 from app.core.config import settings
 
 logging.basicConfig(level=logging.INFO)
@@ -19,7 +18,7 @@ class EmailData:
     subject: str
 
 
-def render_email_template(*, template_name: str, context: Dict[str, Any]) -> str:
+def render_email_template(*, template_name: str, context: dict[str, Any]) -> str:
     template_str = (
         Path(__file__).parent / "email-templates" / "build" / template_name
     ).read_text()
@@ -95,13 +94,3 @@ def generate_new_account_email(
         },
     )
     return EmailData(html_content=html_content, subject=subject)
-
-
-def generate_password_reset_token(email: str) -> str:
-    """生成密码重置令牌 - 向后兼容"""
-    return auth_service.create_password_reset_token(email=email)
-
-
-def verify_password_reset_token(token: str) -> Optional[str]:
-    """验证密码重置令牌 - 向后兼容"""
-    return auth_service.verify_password_reset_token(token=token)

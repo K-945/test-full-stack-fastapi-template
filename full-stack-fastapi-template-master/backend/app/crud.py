@@ -1,9 +1,9 @@
 import uuid
-from typing import Any, Optional
+from typing import Any
 
 from sqlmodel import Session, select
 
-from app.core.security import get_password_hash, verify_password
+from app.core.security import get_password_hash
 from app.models import Item, ItemCreate, User, UserCreate, UserUpdate
 
 
@@ -31,33 +31,10 @@ def update_user(*, session: Session, db_user: User, user_in: UserUpdate) -> Any:
     return db_user
 
 
-def get_user_by_email(*, session: Session, email: str) -> Optional[User]:
+def get_user_by_email(*, session: Session, email: str) -> User | None:
     statement = select(User).where(User.email == email)
     session_user = session.exec(statement).first()
     return session_user
-
-
-# Dummy hash to use for timing attack prevention when user is not found
-# This is an Argon2 hash of a random password, used to ensure constant-time comparison
-DUMMY_HASH = "$2b$12$9KI9tY8V48Lz1X7qQeWsbe3uvhZ0xQeKfR5mN7pQ9X8Z7Y6W5X4Y6"
-
-
-def authenticate(*, session: Session, email: str, password: str) -> Optional[User]:
-    db_user = get_user_by_email(session=session, email=email)
-    if not db_user:
-        # Prevent timing attacks by running password verification even when user doesn't exist
-        # This ensures the response time is similar whether or not the email exists
-        verify_password(password, DUMMY_HASH)
-        return None
-    verified, updated_password_hash = verify_password(password, db_user.hashed_password)
-    if not verified:
-        return None
-    if updated_password_hash:
-        db_user.hashed_password = updated_password_hash
-        session.add(db_user)
-        session.commit()
-        session.refresh(db_user)
-    return db_user
 
 
 def create_item(*, session: Session, item_in: ItemCreate, owner_id: uuid.UUID) -> Item:
